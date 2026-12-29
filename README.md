@@ -11,7 +11,7 @@ Flow: question -> Strands agent -> Python tool -> parameterized Cypher -> Neo4j 
 | Module | Topic | Status |
 |---|---|---|
 | 1 | Project setup and Neo4j connectivity | Done |
-| 2 | Schema and synthetic data | Not started |
+| 2 | Schema and synthetic data | Done |
 | 3 | Graph retrieval functions | Not started |
 | 4 | Groq grounded answers | Not started |
 | 5 | Strands agent tools | Not started |
@@ -38,10 +38,40 @@ Nodes currently in the database: 0
 
 Community and Enterprise editions both work. The project uses the default `neo4j` database (set `NEO4J_DATABASE` in `.env` to change it).
 
+## Load the Knowledge Graph (Module 2)
+
+```powershell
+python -m src.seed_data            # safe to rerun: MERGE plus uniqueness constraints
+python -m src.seed_data --reset    # removes only Customer/Account/Device nodes, then reloads
+python -m scripts.verify_graph
+```
+
+Expected output:
+
+```
+Nodes:         {'Account': 15, 'Customer': 10, 'Device': 8}
+Relationships: {'OWNS': 15, 'SENT_TO': 28, 'USES': 11}
+...
+All checks passed.
+```
+
+Graph model:
+
+```
+(:Customer {customer_id, name, risk_level})-[:OWNS]->(:Account {account_id, account_type})
+(:Customer)-[:USES]->(:Device {device_id, device_type})
+(:Account)-[:SENT_TO {transaction_id, amount, timestamp}]->(:Account)
+```
+
+Each transaction is a `SENT_TO` relationship carrying `transaction_id`, `amount` and `timestamp`, so a money trail is a direct path query. The planted demo patterns are listed in [docs/DATA_PATTERNS.md](docs/DATA_PATTERNS.md).
+
 ## Layout
 
 ```
-src/config.py            settings from .env
-src/graph_db.py          Neo4j driver and run_query()
+src/config.py               settings from .env
+src/graph_db.py             Neo4j driver and run_query()
+src/seed_data.py            constraints and synthetic dataset
 scripts/check_connection.py
+scripts/verify_graph.py     counts and planted-pattern checks
+docs/DATA_PATTERNS.md       what was planted and why
 ```

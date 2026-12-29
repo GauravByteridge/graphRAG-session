@@ -7,5 +7,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
 # Editor / local tool config
 .kiro/settings/mcp.json

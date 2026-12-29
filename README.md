@@ -13,7 +13,7 @@ Flow: question -> Strands agent -> Python tool -> parameterized Cypher -> Neo4j 
 | 1 | Project setup and Neo4j connectivity | Done |
 | 2 | Schema and synthetic data | Done |
 | 3 | Graph retrieval functions | Done |
-| 4 | Groq grounded answers | Not started |
+| 4 | Groq grounded answers | Done |
 | 5 | Strands agent tools | Not started |
 | 6 | Terminal interface and demo tests | Not started |
 
@@ -36,7 +36,7 @@ Connected to Neo4j Kernel 5.26.34 (enterprise)
 Nodes currently in the database: 0
 ```
 
-Community and Enterprise editions both work. The project uses the default `neo4j` database (set `NEO4J_DATABASE` in `.env` to change it).
+The workshop loads its data into a database named `test` (`NEO4J_DATABASE=test` in `.env`). In Neo4j Desktop or Enterprise, create it with **Create database**. Neo4j Community allows only one user database, so there set `NEO4J_DATABASE=neo4j`. If the variable is missing, the code falls back to `neo4j`.
 
 ## Load the Knowledge Graph (Module 2)
 
@@ -82,6 +82,21 @@ python -m scripts.demo_retrieval          # 12 PASS lines
 python -m scripts.demo_retrieval --show   # also prints the evidence JSON
 ```
 
+## Grounded answers with Groq (Module 4)
+
+`src/llm.py` sends the question plus the retrieved evidence JSON to Groq. The model is `GROQ_MODEL`: `openai/gpt-oss-120b` by default, or `openai/gpt-oss-20b` for faster answers. It runs with low temperature, `reasoning_effort=low`, and `include_reasoning=False`, so only the final answer comes back. The system prompt allows only facts from the evidence, requires ID citations, and forbids claiming fraud is proven. `check_grounding()` then flags any customer, account, device or transaction ID in the answer that is not in the evidence.
+
+Set `GROQ_API_KEY` in `.env` (get a key at https://console.groq.com/keys), then:
+
+```powershell
+python -m scripts.check_grounding_offline   # no key needed: 4 PASS lines
+python -m scripts.demo_grounded             # 7 questions, each answer checked for invented IDs
+```
+
+The last demo question asks about a customer who does not exist, to show the model saying "not found" instead of inventing accounts.
+
+Each answer is checked automatically for IDs that are not in the evidence, accusation phrases, and currency symbols (the data has no currency). Read the answers too: the first prompt version passed the ID check but still misread facts ("all amounts increasing" when they were not, a made-up "$" currency). Rules 3 to 5 in the system prompt were added to fix exactly those errors. Automated checks catch invented IDs; they do not catch every wrong sentence.
+
 ## Layout
 
 ```
@@ -89,8 +104,11 @@ src/config.py               settings from .env
 src/graph_db.py             Neo4j driver and run_query()
 src/seed_data.py            constraints and synthetic dataset
 src/retrieval.py            graph retrieval functions (the GraphRAG "R")
+src/llm.py                  Groq call with grounding rules, plus check_grounding()
 scripts/check_connection.py
 scripts/verify_graph.py     counts and planted-pattern checks
 scripts/demo_retrieval.py   retrieval checks on the demo questions
+scripts/check_grounding_offline.py   grounding checker test (no API key)
+scripts/demo_grounded.py    retrieval -> Groq for the demo questions
 docs/DATA_PATTERNS.md       what was planted and why
 ```

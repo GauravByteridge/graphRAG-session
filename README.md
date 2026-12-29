@@ -15,7 +15,7 @@ Flow: question -> Strands agent -> Python tool -> parameterized Cypher -> Neo4j 
 | 3 | Graph retrieval functions | Done |
 | 4 | Groq grounded answers | Done |
 | 5 | Strands agent tools | Done |
-| 6 | Terminal interface and demo tests | Not started |
+| 6 | Terminal interface and demo tests | Done |
 
 ## Setup (Module 1)
 
@@ -109,6 +109,28 @@ Each answer is checked automatically for IDs that are not in the evidence, accus
 python -m scripts.demo_agent    # 8 questions: expected tool called, no invented IDs, no accusations
 ```
 
+## Terminal app and tests (Module 6)
+
+```powershell
+python app.py
+```
+
+```
+analyst> /examples            list the demo questions; type 1-7 to ask one
+analyst> 6                    "Why might Arjun Reddy's network deserve further investigation?"
+analyst> Which of those counterparties share a device with him?     (follow-up, uses memory)
+analyst> /evidence            tool calls + raw graph JSON behind the last answer
+analyst> /reset               new conversation
+analyst> /quit
+```
+
+After each answer the app prints the graph tools used. If an answer cites an ID that was never retrieved in the conversation, it prints a WARNING. Follow-up questions may be answered from evidence retrieved earlier in the same conversation; the app says so, and grounding is checked against all evidence retrieved since the last `/reset`.
+
+```powershell
+pytest -m "not llm"    # 10 graph/retrieval tests, ~3 s, no API key needed
+pytest                 # all 19, including agent answers and a scripted app session (~20 s, uses Groq)
+```
+
 ## Layout
 
 ```
@@ -118,6 +140,9 @@ src/seed_data.py            constraints and synthetic dataset
 src/retrieval.py            graph retrieval functions (the GraphRAG "R")
 src/llm.py                  Groq call with grounding rules, plus check_grounding()
 src/agent.py                Strands agent: retrieval functions exposed as tools
+app.py                      terminal interface
+tests/test_demo_scenarios.py   pytest suite for the demo scenarios
+pytest.ini                  test config ("llm" marker)
 scripts/check_connection.py
 scripts/verify_graph.py     counts and planted-pattern checks
 scripts/demo_retrieval.py   retrieval checks on the demo questions

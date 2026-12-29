@@ -12,7 +12,7 @@ Flow: question -> Strands agent -> Python tool -> parameterized Cypher -> Neo4j 
 |---|---|---|
 | 1 | Project setup and Neo4j connectivity | Done |
 | 2 | Schema and synthetic data | Done |
-| 3 | Graph retrieval functions | Not started |
+| 3 | Graph retrieval functions | Done |
 | 4 | Groq grounded answers | Not started |
 | 5 | Strands agent tools | Not started |
 | 6 | Terminal interface and demo tests | Not started |
@@ -65,13 +65,32 @@ Graph model:
 
 Each transaction is a `SENT_TO` relationship carrying `transaction_id`, `amount` and `timestamp`, so a money trail is a direct path query. The planted demo patterns are listed in [docs/DATA_PATTERNS.md](docs/DATA_PATTERNS.md).
 
+## Graph retrieval (Module 3)
+
+`src/retrieval.py` holds the functions that later become agent tools. Each runs parameterized Cypher and returns JSON-friendly evidence. Customers can be named by ID (`C005`) or name (`Vikram`).
+
+| Function | Answers | Cypher idea |
+|---|---|---|
+| `get_customer_accounts(customer)` | Which accounts belong to a customer? | `(c)-[:OWNS]->(a)` |
+| `find_transaction_paths(from, to, max_hops=4)` | Show the money path between two customers | `(a1)-[:SENT_TO*1..4]->(a2)`, no repeated accounts, hops in time order |
+| `find_common_intermediaries(min_senders=3)` | Which accounts act as common intermediaries? | fan-in from several customers, then fan-out |
+| `find_shared_devices(customer=None)` | Which customers share a device? | `(c1)-[:USES]->(d)<-[:USES]-(c2)` |
+| `get_customer_network(customer)` | Explain a customer's connections / why review them | transfers, shared devices, time-ordered round trips, near-threshold amounts |
+
+```powershell
+python -m scripts.demo_retrieval          # 12 PASS lines
+python -m scripts.demo_retrieval --show   # also prints the evidence JSON
+```
+
 ## Layout
 
 ```
 src/config.py               settings from .env
 src/graph_db.py             Neo4j driver and run_query()
 src/seed_data.py            constraints and synthetic dataset
+src/retrieval.py            graph retrieval functions (the GraphRAG "R")
 scripts/check_connection.py
 scripts/verify_graph.py     counts and planted-pattern checks
+scripts/demo_retrieval.py   retrieval checks on the demo questions
 docs/DATA_PATTERNS.md       what was planted and why
 ```

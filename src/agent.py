@@ -126,15 +126,29 @@ def create_agent(callback_handler=None) -> Agent:
                  callback_handler=callback_handler)
 
 
+# All evidence retrieved so far in each conversation, keyed by agent. A follow-up question
+# may be answered from evidence fetched in an earlier turn, so grounding checks use all of it.
+_CONVERSATION_EVIDENCE: dict[int, list[dict]] = {}
+
+
 def ask(agent: Agent, question: str) -> dict:
     """Run one question through the agent and return the answer plus its evidence trail."""
     EVIDENCE_LOG.clear()
     result = agent(question)
     answer = normalize_text(str(result))
-    evidence = {"tool_results": list(EVIDENCE_LOG)}
+    this_turn = list(EVIDENCE_LOG)
+    history = _CONVERSATION_EVIDENCE.setdefault(id(agent), [])
+    history.extend(this_turn)
     return {
         "question": question,
         "answer": answer,
-        "tools_called": [{"tool": e["tool"], "args": e["args"]} for e in EVIDENCE_LOG],
-        "grounding": check_grounding(answer, evidence),
+        "tools_called": [{"tool": e["tool"], "args": e["args"]} for e in this_turn],
+        "evidence": this_turn,
+        "used_earlier_evidence": not this_turn and bool(history),
+        "grounding": check_grounding(answer, {"tool_results": history}),
     }
+
+
+def forget_conversation(agent: Agent) -> None:
+    """Drop the stored evidence for a conversation (used by /reset)."""
+    _CONVERSATION_EVIDENCE.pop(id(agent), None)

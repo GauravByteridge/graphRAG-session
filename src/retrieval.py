@@ -13,6 +13,8 @@ MAX_HOPS_LIMIT = 6  # keeps variable-length path queries cheap
 
 def resolve_customer(query: str) -> dict:
     """Find one customer by ID or name. Returns {"customer": {...}} or {"error": ...}."""
+    if not query or not query.strip():
+        return {"error": "No customer name or ID was given."}
     rows = run_query(
         """
         MATCH (c:Customer)

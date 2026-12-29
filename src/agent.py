@@ -1,0 +1,140 @@
+"""Module 5: Strands investigation agent.
+
+The agent (Groq GPT-OSS through Strands' OpenAI-compatible provider) decides which
+graph tool to call. Each tool runs fixed, parameterized Cypher from src/retrieval.py.
+The agent then writes the answer from the tool results only.
+
+Every tool result is also recorded, so check_grounding() can verify the final answer
+against exactly the evidence the agent retrieved.
+"""
+import os
+
+from dotenv import load_dotenv
+from strands import Agent, tool
+from strands.models.openai import OpenAIModel
+
+from src import retrieval
+from src.llm import SYSTEM_PROMPT, check_grounding, model_name, normalize_text
+
+load_dotenv()
+
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+
+AGENT_PROMPT = SYSTEM_PROMPT + """
+
+How to work:
+- Always call at least one tool before answering. Never answer from memory.
+- Pick the tool that matches the question:
+  accounts of a customer -> get_customer_accounts
+  money path between two customers -> find_transaction_paths
+  intermediary / hub / mule-like accounts -> find_common_intermediaries
+  shared devices -> find_shared_devices
+  explain a customer's connections, or why they might deserve review -> get_customer_network
+- You may call several tools if the question needs it.
+- If a tool returns an error (for example, customer not found or ambiguous), report it."""
+
+# Evidence collected during the current question: [{"tool", "args", "result"}, ...]
+EVIDENCE_LOG: list[dict] = []
+
+
+def _record(name: str, args: dict, result: dict) -> dict:
+    EVIDENCE_LOG.append({"tool": name, "args": args, "result": result})
+    return result
+
+
+@tool
+def get_customer_accounts(customer: str) -> dict:
+    """List the bank accounts owned by a customer.
+
+    Args:
+        customer: Customer ID (for example "C005") or full or partial name (for example "Vikram").
+    """
+    return _record("get_customer_accounts", {"customer": customer},
+                   retrieval.get_customer_accounts(customer))
+
+
+@tool
+def find_transaction_paths(from_customer: str, to_customer: str, max_hops: int = 4) -> dict:
+    """Find money paths (chains of transfers, in time order) from one customer's accounts to another's.
+
+    Args:
+        from_customer: Sending customer ID or name.
+        to_customer: Receiving customer ID or name.
+        max_hops: Maximum number of transfers in a path, 1 to 6. Default 4.
+    """
+    args = {"from_customer": from_customer, "to_customer": to_customer, "max_hops": max_hops}
+    return _record("find_transaction_paths", args,
+                   retrieval.find_transaction_paths(from_customer, to_customer, max_hops))
+
+
+@tool
+def find_common_intermediaries(min_senders: int = 3) -> dict:
+    """Find accounts that receive money from several different customers and pass it on to others.
+
+    Args:
+        min_senders: Minimum number of distinct sending customers. Default 3.
+    """
+    return _record("find_common_intermediaries", {"min_senders": min_senders},
+                   retrieval.find_common_intermediaries(min_senders))
+
+
+@tool
+def find_shared_devices(customer: str = "") -> dict:
+    """Find devices used by more than one customer.
+
+    Args:
+        customer: Optional customer ID or name. Leave empty to list all shared devices.
+    """
+    return _record("find_shared_devices", {"customer": customer},
+                   retrieval.find_shared_devices(customer or None))
+
+
+@tool
+def get_customer_network(customer: str) -> dict:
+    """Get a customer's full network: accounts, all transfers in and out, shared devices,
+    and review indicators (time-ordered round trips, near-threshold amounts, high-risk counterparties).
+
+    Args:
+        customer: Customer ID or name.
+    """
+    return _record("get_customer_network", {"customer": customer},
+                   retrieval.get_customer_network(customer))
+
+
+TOOLS = [get_customer_accounts, find_transaction_paths, find_common_intermediaries,
+         find_shared_devices, get_customer_network]
+
+
+def create_agent(callback_handler=None) -> Agent:
+    """Build the agent. callback_handler=None keeps Strands from streaming text to stdout."""
+    api_key = os.getenv("GROQ_API_KEY")
+    if not api_key:
+        raise RuntimeError("GROQ_API_KEY is not set in .env")
+    model = OpenAIModel(
+        client_args={"api_key": api_key, "base_url": GROQ_BASE_URL},
+        model_id=model_name(),
+        params={
+            "temperature": 0.2,
+            "max_completion_tokens": 2048,
+            "reasoning_effort": os.getenv("GROQ_REASONING_EFFORT", "low"),
+            # Groq-specific: do not send the model's reasoning back. Strands cannot replay it
+            # in multi-turn history and would log a warning on every question.
+            "extra_body": {"include_reasoning": False},
+        },
+    )
+    return Agent(model=model, tools=TOOLS, system_prompt=AGENT_PROMPT,
+                 callback_handler=callback_handler)
+
+
+def ask(agent: Agent, question: str) -> dict:
+    """Run one question through the agent and return the answer plus its evidence trail."""
+    EVIDENCE_LOG.clear()
+    result = agent(question)
+    answer = normalize_text(str(result))
+    evidence = {"tool_results": list(EVIDENCE_LOG)}
+    return {
+        "question": question,
+        "answer": answer,
+        "tools_called": [{"tool": e["tool"], "args": e["args"]} for e in EVIDENCE_LOG],
+        "grounding": check_grounding(answer, evidence),
+    }

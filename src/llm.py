@@ -23,12 +23,14 @@ Rules:
 3. Amounts have no currency. Write them as plain numbers (9,400). Never add $, USD or any currency.
 4. Only state a trend (increasing, decreasing, same day, within an hour) if it is true for
    every number or timestamp involved. Check before you write it. Count items exactly.
-5. Group transactions by the counterparty actually shown in that transaction.
+5. Group transactions by the counterparty actually shown in that transaction. When you
+   describe a group ("same day", "near threshold"), include only transactions that fit it.
    Do not describe the nature of relationships between people (partner, associate, family).
 6. If the evidence is empty, contains an error, or does not answer the question, say so plainly.
 7. Describe patterns as indicators that may deserve further review. Never state or imply
    that fraud or money laundering is proven. Do not accuse anyone.
 8. Be concise: a one or two sentence answer, then bullet points with the supporting evidence.
+   Plain text and simple Markdown only. No 【】 citation markers or tool names in the answer.
 9. All data is synthetic workshop data."""
 
 _client = None
@@ -67,7 +69,17 @@ def answer_from_evidence(question: str, evidence: dict) -> str:
             },
         ],
     )
-    return response.choices[0].message.content.strip()
+    return normalize_text(response.choices[0].message.content)
+
+
+# GPT-OSS often emits narrow/no-break spaces and non-breaking hyphens, which some
+# Windows consoles drop or mangle ("KaranMalhotra"). Convert them to plain ASCII.
+_UNICODE_FIXES = str.maketrans({"\u202f": " ", "\u00a0": " ", "\u2009": " ",
+                                "\u2011": "-", "\u2010": "-"})
+
+
+def normalize_text(text: str) -> str:
+    return text.translate(_UNICODE_FIXES).strip()
 
 
 def check_grounding(answer: str, evidence: dict) -> dict:

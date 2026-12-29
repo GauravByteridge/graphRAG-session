@@ -14,7 +14,7 @@ Flow: question -> Strands agent -> Python tool -> parameterized Cypher -> Neo4j 
 | 2 | Schema and synthetic data | Done |
 | 3 | Graph retrieval functions | Done |
 | 4 | Groq grounded answers | Done |
-| 5 | Strands agent tools | Not started |
+| 5 | Strands agent tools | Done |
 | 6 | Terminal interface and demo tests | Not started |
 
 ## Setup (Module 1)
@@ -97,6 +97,18 @@ The last demo question asks about a customer who does not exist, to show the mod
 
 Each answer is checked automatically for IDs that are not in the evidence, accusation phrases, and currency symbols (the data has no currency). Read the answers too: the first prompt version passed the ID check but still misread facts ("all amounts increasing" when they were not, a made-up "$" currency). Rules 3 to 5 in the system prompt were added to fix exactly those errors. Automated checks catch invented IDs; they do not catch every wrong sentence.
 
+## Strands investigation agent (Module 5)
+
+`src/agent.py` wraps the five retrieval functions as Strands `@tool`s. Strands builds each tool's schema from its type hints and docstring. The agent uses Groq through Strands' OpenAI-compatible provider (`base_url=https://api.groq.com/openai/v1`, same `GROQ_MODEL`).
+
+- The agent decides which tool(s) to call. Each tool still runs fixed, parameterized Cypher; the LLM never writes Cypher.
+- It can chain tools: "Who shares a device with Rohan Kapoor, and which accounts does that person own?" calls `find_shared_devices`, then `get_customer_accounts("C006")`.
+- Every tool result is logged, and `check_grounding()` checks the final answer against exactly that evidence.
+
+```powershell
+python -m scripts.demo_agent    # 8 questions: expected tool called, no invented IDs, no accusations
+```
+
 ## Layout
 
 ```
@@ -105,10 +117,12 @@ src/graph_db.py             Neo4j driver and run_query()
 src/seed_data.py            constraints and synthetic dataset
 src/retrieval.py            graph retrieval functions (the GraphRAG "R")
 src/llm.py                  Groq call with grounding rules, plus check_grounding()
+src/agent.py                Strands agent: retrieval functions exposed as tools
 scripts/check_connection.py
 scripts/verify_graph.py     counts and planted-pattern checks
 scripts/demo_retrieval.py   retrieval checks on the demo questions
 scripts/check_grounding_offline.py   grounding checker test (no API key)
 scripts/demo_grounded.py    retrieval -> Groq for the demo questions
+scripts/demo_agent.py       agent picks the tools for the demo questions
 docs/DATA_PATTERNS.md       what was planted and why
 ```

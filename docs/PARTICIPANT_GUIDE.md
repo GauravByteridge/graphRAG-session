@@ -30,13 +30,15 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+**Shortcut on Windows:** double-click `run.bat`. It does the install for you and opens a control panel at http://127.0.0.1:8090 where you fill in the settings below, test the Neo4j and Groq connections, load the graph, and start the backend and frontend with one click. The manual steps below do the same thing by hand.
+
 ## 2. Configure
 
 ```powershell
 copy .env.example .env               # macOS/Linux: cp .env.example .env
 ```
 
-Edit `.env`:
+Edit `.env` (or use the Environment form in the control panel):
 
 | Variable | Value |
 |---|---|
@@ -135,3 +137,7 @@ Things to notice:
 | `429 Too Many Requests` from Groq | Free-tier rate limit: wait a minute or switch to `openai/gpt-oss-20b`. |
 | `UnicodeEncodeError` on Windows | Already handled in the scripts; if you write your own, call `sys.stdout.reconfigure(encoding="utf-8")`. |
 | `pip install` is very slow | Use Python 3.12 or 3.13; some dependencies have no prebuilt 3.14 packages yet. |
+| PowerShell: "running scripts is disabled on this system" (`Activate.ps1` or `npm`) | Skip activation and call `.venv\Scripts\python.exe` directly; use `npm.cmd` instead of `npm`. Or run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` for the current window. |
+| `run.bat` is "not recognized" in PowerShell | Type `.\run.bat` (PowerShell needs the `.\`). |
+| `APIError: Failed to parse tool call arguments as JSON` | Groq rejected a badly formatted tool call. The app already retries once automatically; if it still appears, ask the question again. |
+| Answers don't reflect a `.env` change | Restart the backend (control panel: **Restart**) or the terminal app. |

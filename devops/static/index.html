@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GraphRAG Control Panel</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23102a43'/><path d='M7 22l6-6 4 4 8-9' stroke='%2334d399' stroke-width='3' fill='none'/></svg>" />
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, "Segoe UI", Roboto, sans-serif; background: #0b1220; color: #dbe4f0; }
+  header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; background: #111a2e; border-bottom: 1px solid #1f2b45; }
+  header h1 { font-size: 17px; margin: 0; }
+  header .sub { color: #8aa0bd; font-size: 13px; }
+  header .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 16px 24px; }
+  .card { background: #111a2e; border: 1px solid #1f2b45; border-radius: 10px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #8aa0bd; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  .wide { grid-column: 1 / -1; }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #2c3b5c; background: #1a2540; color: #dbe4f0; cursor: pointer; }
+  button:hover:not(:disabled) { background: #24335a; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: #0b69c7; border-color: #0b69c7; color: #fff; }
+  button.danger { background: #5b1a1a; border-color: #7a2424; }
+  .svc { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; padding: 10px 0; border-top: 1px solid #1f2b45; }
+  .svc:first-of-type { border-top: 0; }
+  .svc .name { font-weight: 600; }
+  .svc .detail { color: #8aa0bd; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .svc .actions { display: flex; gap: 6px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+  .s-running, .s-succeeded { background: #34d399; }
+  .s-starting { background: #fbbf24; animation: pulse 1s infinite; }
+  .s-crashed, .s-failed { background: #f87171; }
+  .s-external { background: #a78bfa; }
+  .s-stopped, .s-idle { background: #4b5b78; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .badge { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: #1f2b45; color: #8aa0bd; }
+  .badge.ok { background: #12392c; color: #6ee7b7; }
+  .badge.bad { background: #451a1a; color: #fca5a5; }
+  a { color: #7cb8ff; }
+  form .row { display: grid; grid-template-columns: 170px 1fr; gap: 4px 12px; align-items: center; margin-bottom: 8px; }
+  form label { color: #b6c4d8; }
+  form input, form select { width: 100%; font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid #2c3b5c; background: #0b1220; color: #dbe4f0; }
+  form .help { grid-column: 2; font-size: 12px; color: #6f86a6; margin-top: -2px; }
+  .formbar { display: flex; gap: 8px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+  .msg { font-size: 13px; }
+  .msg.ok { color: #6ee7b7; } .msg.bad { color: #fca5a5; }
+  .jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+  .group { grid-column: 1 / -1; color: #6f86a6; font-size: 12px; margin-top: 6px; }
+  .job { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid #1f2b45; border-radius: 8px; background: #0e1628; }
+  .job .label { flex: 1; }
+  .job .meta { font-size: 11px; color: #6f86a6; }
+  .logbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .logbar select { font: inherit; padding: 5px 8px; border-radius: 6px; background: #0b1220; color: #dbe4f0; border: 1px solid #2c3b5c; }
+  pre#log { margin: 0; height: 360px; overflow: auto; padding: 10px 12px; background: #060a14; border: 1px solid #1f2b45; border-radius: 8px; font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  .warnbar { grid-column: 1 / -1; background: #3b2a0b; border: 1px solid #6b4d12; color: #fcd34d; padding: 8px 12px; border-radius: 8px; display: none; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>GraphRAG Workshop · Control Panel</h1>
+    <div class="sub">Run the Bank Transaction Network Intelligence Assistant locally</div>
+  </div>
+  <div class="spacer"></div>
+  <button class="primary" id="startAll">▶ Start all</button>
+  <button class="danger" id="stopAll">■ Stop all</button>
+</header>
+
+<main>
+  <div class="warnbar" id="warn"></div>
+
+  <section class="card">
+    <h2>Services</h2>
+    <div id="services"></div>
+  </section>
+
+  <section class="card">
+    <h2>Environment <span class="badge" id="envBadge">.env</span></h2>
+    <form id="envForm" autocomplete="off"></form>
+    <div class="formbar">
+      <button class="primary" id="saveEnv">Save .env</button>
+      <button id="testNeo4j">Test Neo4j</button>
+      <button id="testGroq">Test Groq</button>
+      <span class="msg" id="envMsg"></span>
+    </div>
+  </section>
+
+  <section class="card wide">
+    <h2>Tasks</h2>
+    <div class="jobs" id="jobs"></div>
+  </section>
+
+  <section class="card wide">
+    <h2>Logs</h2>
+    <div class="logbar">
+      <select id="logSource"></select>
+      <label><input type="checkbox" id="follow" checked /> follow</label>
+      <button id="copyLog">Copy</button>
+      <span class="badge" id="logState"></span>
+    </div>
+    <pre id="log"></pre>
+  </section>
+</main>
+
+<script>
+const TOKEN = "__PANEL_TOKEN__";
+const $ = (id) => document.getElementById(id);
+
+// Build DOM nodes. Text is always set via textContent, never innerHTML.
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "className") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of children.flat()) if (c != null) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+
+async function api(path, options = {}) {
+  const res = await fetch(path, {
+    ...options,
+    headers: { "Content-Type": "application/json", "X-Panel-Token": TOKEN },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+  return body;
+}
+
+function say(text, ok) {
+  const m = $("envMsg");
+  m.textContent = text;
+  m.className = "msg " + (ok ? "ok" : "bad");
+}
+
+const fmtDur = (s) => s == null ? "" : s < 60 ? `${s.toFixed(0)}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+const STATE_TEXT = {
+  running: "running", starting: "starting…", stopped: "stopped", idle: "not started",
+  crashed: "crashed (see logs)", external: "port in use by another process",
+  succeeded: "succeeded", failed: "failed",
+};
+
+let current = { services: [], jobs: [] };
+
+async function act(fn, okText) {
+  try { await fn(); if (okText) say(okText, true); }
+  catch (e) { say(e.message, false); }
+  refresh();
+}
+
+function renderServices(services) {
+  const box = $("services");
+  box.replaceChildren(...services.map((s) => {
+    const live = ["running", "starting"].includes(s.state);
+    return h("div", { className: "svc" },
+      h("div", {},
+        h("div", { className: "name" }, h("span", { className: `dot s-${s.state}` }), s.label),
+        h("div", { className: "detail" },
+          `${STATE_TEXT[s.state] || s.state}` +
+          (s.pid ? ` · pid ${s.pid}` : "") + (s.port ? ` · port ${s.port}` : "") +
+          (live && s.duration != null ? ` · up ${fmtDur(s.duration)}` : "") +
+          (s.state === "crashed" && s.exit_code != null ? ` · exit ${s.exit_code}` : ""))),
+      h("div", { className: "actions" },
+        s.state === "running" && s.url ? h("a", { href: s.url, target: "_blank", rel: "noopener" }, "Open ↗") : null,
+        h("button", { disabled: live || s.state === "external", onclick: () => act(() => api(`/api/services/${s.name}/start`, { method: "POST" })) }, "Start"),
+        h("button", { disabled: !live, onclick: () => act(() => api(`/api/services/${s.name}/restart`, { method: "POST" })) }, "Restart"),
+        h("button", { disabled: !live, onclick: () => act(() => api(`/api/services/${s.name}/stop`, { method: "POST" })) }, "Stop"),
+        h("button", { onclick: () => showLog(s.name) }, "Logs")));
+  }));
+}
+
+function renderJobs(jobs) {
+  const groups = {};
+  jobs.forEach((j) => (groups[j.group] ||= []).push(j));
+  const nodes = [];
+  for (const [group, list] of Object.entries(groups)) {
+    nodes.push(h("div", { className: "group" }, group));
+    for (const j of list) {
+      const running = j.state === "running";
+      nodes.push(h("div", { className: "job", title: j.command },
+        h("span", { className: `dot s-${j.state}` }),
+        h("div", { className: "label" }, j.label,
+          h("div", { className: "meta" }, STATE_TEXT[j.state] + (j.duration != null && j.state !== "idle" ? ` · ${fmtDur(j.duration)}` : ""))),
+        h("button", { disabled: running, onclick: () => { showLog(j.name); act(() => api(`/api/jobs/${j.name}/run`, { method: "POST" })); } }, running ? "…" : "Run"),
+        h("button", { onclick: () => showLog(j.name) }, "Log")));
+    }
+  }
+  $("jobs").replaceChildren(...nodes);
+}
+
+function renderWarnings(st) {
+  const w = [];
+  if (!st.env.exists) w.push(".env does not exist yet: fill in the Environment form and click Save.");
+  if (st.env.missing.length) w.push(`Missing settings: ${st.env.missing.join(", ")}.`);
+  if (!st.node_modules) w.push("Frontend packages not installed: run 'npm install' under Tasks → Build.");
+  else if (!st.frontend_built) w.push("Frontend not built: the backend alone will not serve the UI. Use the dev server, or run 'Build frontend'.");
+  const bar = $("warn");
+  bar.textContent = w.join("  ");
+  bar.style.display = w.length ? "block" : "none";
+}
+
+function renderLogSources() {
+  const sel = $("logSource");
+  if (sel.options.length) return;
+  for (const m of [...current.services, ...current.jobs]) sel.append(h("option", { value: m.name }, m.label));
+  sel.addEventListener("change", loadLog);
+}
+
+async function refresh() {
+  try {
+    current = await api("/api/status");
+    renderServices(current.services);
+    renderJobs(current.jobs);
+    renderWarnings(current);
+    renderLogSources();
+  } catch (e) {
+    $("warn").textContent = "Lost connection to the control panel: " + e.message;
+    $("warn").style.display = "block";
+  }
+}
+
+async function loadEnv() {
+  const env = await api("/api/env");
+  $("envBadge").textContent = env.exists ? ".env found" : ".env missing";
+  $("envBadge").className = "badge " + (env.exists ? "ok" : "bad");
+  const form = $("envForm");
+  form.replaceChildren(...env.fields.map((f) => {
+    let input;
+    if (f.kind === "choice") {
+      const opts = f.choices.includes(f.value) || !f.value ? f.choices : [f.value, ...f.choices];
+      input = h("select", { name: f.key }, opts.map((c) => h("option", { value: c, selected: c === f.value }, c)));
+    } else {
+      input = h("input", {
+        name: f.key, type: f.kind === "secret" ? "password" : "text", value: f.value,
+        placeholder: f.kind === "secret" ? (f.is_set ? `set (${f.hint}), type to replace` : "not set") : "",
+      });
+    }
+    return h("div", { className: "row" },
+      h("label", { for: f.key }, f.label), input,
+      h("div", { className: "help" }, f.help));
+  }));
+}
+
+function showLog(name) {
+  $("logSource").value = name;
+  loadLog();
+}
+
+async function loadLog() {
+  const name = $("logSource").value;
+  if (!name) return;
+  try {
+    const { text } = await api(`/api/logs/${name}?lines=400`);
+    const pre = $("log");
+    const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+    if (pre.textContent !== text) {
+      pre.textContent = text || "(no output yet)";
+      if ($("follow").checked || atBottom) pre.scrollTop = pre.scrollHeight;
+    }
+    const m = [...current.services, ...current.jobs].find((x) => x.name === name);
+    $("logState").textContent = m ? STATE_TEXT[m.state] : "";
+  } catch (e) { $("log").textContent = e.message; }
+}
+
+$("saveEnv").addEventListener("click", async () => {
+  const values = Object.fromEntries(new FormData($("envForm")).entries());
+  try {
+    const r = await api("/api/env", { method: "PUT", body: JSON.stringify({ values }) });
+    say(r.saved.length ? `Saved: ${r.saved.join(", ")}.` + (r.restart_backend ? " Restart the backend to apply." : "") : "Nothing changed.", true);
+    await loadEnv();
+  } catch (e) { say(e.message, false); }
+  refresh();
+});
+$("testNeo4j").addEventListener("click", async () => {
+  say("Testing Neo4j…", true);
+  try { const r = await api("/api/check/neo4j", { method: "POST" }); say(r.message, r.ok); } catch (e) { say(e.message, false); }
+});
+$("testGroq").addEventListener("click", async () => {
+  say("Testing Groq…", true);
+  try { const r = await api("/api/check/groq", { method: "POST" }); say(r.message, r.ok); } catch (e) { say(e.message, false); }
+});
+$("startAll").addEventListener("click", () => act(async () => {
+  const r = await api("/api/start-all", { method: "POST" });
+  say(r.started.length ? `Started: ${r.started.join(", ")}` : "Nothing to start (already running or port busy).", true);
+  showLog("backend");
+}));
+$("stopAll").addEventListener("click", () => act(() => api("/api/stop-all", { method: "POST" }), "Stopped all services."));
+$("copyLog").addEventListener("click", () => navigator.clipboard.writeText($("log").textContent));
+
+refresh().then(() => { loadEnv(); showLog("backend"); });
+setInterval(refresh, 2000);
+setInterval(loadLog, 1500);
+</script>
+</body>
+</html>

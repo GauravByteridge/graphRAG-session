@@ -1,15 +1,30 @@
-# Secrets
+# Secrets: never commit real settings. Only .env.example is shared.
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Control panel runtime (logs) and .env backups it writes
+.runtime/
+*.log
 
 # Python
 __pycache__/
 *.pyc
 .venv/
+venv/
 .pytest_cache/
 
 # Frontend
 frontend/node_modules/
 frontend/dist/
 
-# Editor / local tool config
+# Editor / local tool config (may hold credentials)
 .kiro/settings/mcp.json
+.vscode/
+.idea/
+
+# OS files
+Thumbs.db
+.DS_Store

@@ -155,6 +155,59 @@ def find_shared_devices(customer: str | None = None) -> dict:
     return {"filter_customer": cid, "shared_devices": rows}
 
 
+MAX_RECENT_LIMIT = 50
+
+
+def get_recent_transactions(limit: int = 10, customer: str | None = None) -> dict:
+    """The most recent transfers by transaction time, newest first.
+
+    Covers both the workshop graph and Investigation Lab data (the `demo` flag tells them
+    apart), optionally only transfers sent or received by one customer.
+    """
+    cid = None
+    if customer:
+        found = resolve_customer(customer)
+        if "error" in found:
+            return found
+        cid = found["customer"]["customer_id"]
+    n = max(1, min(int(limit), MAX_RECENT_LIMIT))
+    rows = run_query(
+        """
+        // Separate MATCH clauses: a single pattern can't reuse one OWNS relationship, which
+        // would silently drop any transfer whose source and destination are the same account.
+        MATCH (src:Account)-[t:SENT_TO]->(dst:Account)
+        MATCH (sc:Customer)-[:OWNS]->(src)
+        MATCH (rc:Customer)-[:OWNS]->(dst)
+        WITH sc, src, t, dst, rc
+        WHERE $cid IS NULL OR sc.customer_id = $cid OR rc.customer_id = $cid
+        RETURN t.transaction_id AS transaction_id, t.amount AS amount,
+               toString(t.timestamp) AS timestamp,
+               toString(t.created_at) AS recorded_at,
+               src.account_id AS from_account, sc.customer_id AS from_customer_id,
+               sc.name AS from_customer,
+               dst.account_id AS to_account, rc.customer_id AS to_customer_id,
+               rc.name AS to_customer,
+               coalesce(t.demo, false) AS lab_data
+        ORDER BY t.timestamp DESC
+        LIMIT $limit
+        """,
+        {"cid": cid, "limit": n},
+    )
+    return {"filter_customer": cid, "limit": n, "transactions_found": len(rows),
+            "transactions": rows}
+
+
+def detect_new_suspicious_patterns() -> dict:
+    """
+    Analyze transactions created after the investigation checkpoint for suspicious patterns.
+    
+    Returns patterns, multi-hop chains, connections to historical alerts, and shared devices.
+    Use this for investigation lab when asked about new or recent suspicious activity.
+    """
+    from src.lab_investigation import detect_new_suspicious_patterns as detect
+    return detect()
+
+
 def get_customer_network(customer: str, near_threshold_min: int = 9000,
                          threshold: int = 10000) -> dict:
     """Everything directly connected to one customer, plus simple review indicators.

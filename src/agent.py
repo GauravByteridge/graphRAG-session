@@ -32,8 +32,18 @@ How to work:
   intermediary / hub / mule-like accounts -> find_common_intermediaries
   shared devices -> find_shared_devices
   explain a customer's connections, or why they might deserve review -> get_customer_network
+  latest / most recent / newest transactions or transfers -> get_recent_transactions
+  new suspicious activity in investigation lab (since the checkpoint) -> detect_new_suspicious_activity
 - You may call several tools if the question needs it.
-- If a tool returns an error (for example, customer not found or ambiguous), report it."""
+- If a tool returns an error (for example, customer not found or ambiguous), report it.
+
+For investigation lab findings:
+- Include all customer IDs, account IDs, transaction IDs, amounts and timestamps from evidence
+- Distinguish historical alerts from newly observed transaction activity
+- Explain WHY the pattern was flagged (amounts, timing, historical connections, shared devices)
+- Use phrases like "may warrant review", "deserves analyst attention", "potential indicator"
+- State that detected patterns are investigation leads, not proof of financial crime
+- Never claim fraud is proven or customers are guilty"""
 
 # Evidence collected during the current question: [{"tool", "args", "result"}, ...]
 EVIDENCE_LOG: list[dict] = []
@@ -103,8 +113,40 @@ def get_customer_network(customer: str) -> dict:
                    retrieval.get_customer_network(customer))
 
 
+@tool
+def get_recent_transactions(limit: int = 10, customer: str = "") -> dict:
+    """List the most recent transfers, newest first by transaction time. Includes both
+    workshop and Investigation Lab transactions (lab_data tells them apart).
+
+    Args:
+        limit: How many transfers to return, 1 to 50. Default 10.
+        customer: Optional customer ID or name; only transfers this customer sent or received.
+    """
+    args = {"limit": limit, "customer": customer}
+    return _record("get_recent_transactions", args,
+                   retrieval.get_recent_transactions(limit, customer or None))
+
+
+@tool
+def detect_new_suspicious_activity() -> dict:
+    """
+    Investigate newly added transactions for suspicious patterns since the last investigation checkpoint.
+    
+    Returns detected patterns including:
+    - Multi-hop transaction chains
+    - Near-threshold structuring indicators
+    - Connections to customers with historical alerts
+    - Shared device associations
+    
+    Use this when asked about new or recent suspicious activity in the investigation lab.
+    """
+    return _record("detect_new_suspicious_activity", {},
+                   retrieval.detect_new_suspicious_patterns())
+
+
 TOOLS = [get_customer_accounts, find_transaction_paths, find_common_intermediaries,
-         find_shared_devices, get_customer_network]
+         find_shared_devices, get_customer_network, get_recent_transactions,
+         detect_new_suspicious_activity]
 
 
 def create_agent(callback_handler=None) -> Agent:

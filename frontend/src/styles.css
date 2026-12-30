@@ -36,6 +36,25 @@ aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; co
 .disclaimer { font-size: 12px; color: #9fb3c8; margin-top: 18px; }
 button:disabled { opacity: .5; cursor: default; }
 
+/* Sidebar footer link into the Investigation Lab (pages/GraphRAGChat.jsx). Plain,
+   unstyled <a> text was nearly invisible against the dark sidebar; style it like an
+   obvious call-to-action button instead. */
+.lab-link { margin-top: 20px; padding-top: 16px; border-top: 1px solid #243b53; }
+.lab-link a {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+  background: #d64545;
+  border-radius: 6px;
+  text-decoration: none;
+}
+.lab-link a:hover { background: #a83636; }
+
 /* Chat */
 main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .thread { flex: 1; overflow-y: auto; padding: 24px 32px; }
@@ -81,3 +100,415 @@ main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .composer button {
   padding: 0 22px; font-size: 15px; color: #fff; background: #0b69c7; border: 0; border-radius: 8px; cursor: pointer;
 }
+
+/* ========== LIVE INVESTIGATION LAB STYLES ========== */
+/* Shared by pages/InvestigationLab.jsx, lab/Dashboard.jsx, lab/CustomerManager.jsx,
+   lab/TransactionManager.jsx, lab/InvestigationPanel.jsx. Class names here must match
+   those components exactly -- check them before renaming anything. */
+
+/* Lab Navigation */
+.lab-nav {
+  background: #102a43;
+  padding: 12px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid #1f4d6f;
+}
+.lab-nav h1 {
+  font-size: 20px;
+  color: #fff;
+  margin: 0;
+}
+.lab-nav .nav-link {
+  color: #9fb3c8;
+  text-decoration: none;
+  font-size: 14px;
+  padding: 6px 12px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+.lab-nav .nav-link:hover {
+  background: #243b53;
+  color: #fff;
+}
+
+/* Lab Dashboard */
+.lab-dashboard {
+  padding: 24px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+.dashboard-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 2px solid #dde3ec;
+}
+.tab-button {
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: #627d98;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.tab-button:hover {
+  color: #334e68;
+  background: #f4f6fa;
+}
+.tab-button.active {
+  color: #0b69c7;
+  border-bottom-color: #0b69c7;
+}
+
+/* Buttons: Dashboard.jsx combines "btn btn-primary"; the other lab components use
+   "btn-primary"/"btn-secondary"/"btn-danger" standalone, so each variant carries its
+   own base styling rather than depending on .btn being present too. */
+.btn,
+.btn-primary,
+.btn-secondary,
+.btn-danger,
+.btn-investigate {
+  display: inline-block;
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 500;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.2s;
+  white-space: nowrap;
+}
+.btn:disabled,
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-danger:disabled,
+.btn-investigate:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-primary { background: #0b69c7; color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #084d8f; }
+.btn-investigate { background: #d64545; color: #fff; }
+.btn-investigate:hover:not(:disabled) { background: #a83636; }
+.btn-secondary { background: #627d98; color: #fff; }
+.btn-secondary:hover:not(:disabled) { background: #52606d; }
+.btn-danger { background: #8a1c1c; color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #6b1515; }
+
+.loading-spinner {
+  font-size: 14px;
+  color: #627d98;
+  font-style: italic;
+}
+
+/* Dashboard "Overview" tab */
+.manager-container {
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 24px;
+}
+.manager-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #dde3ec;
+}
+.manager-header h2 { margin: 0; font-size: 20px; color: #102a43; }
+
+.results-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 16px;
+}
+.summary-card {
+  background: #f4f6fa;
+  padding: 20px;
+  border-radius: 8px;
+  text-align: center;
+}
+.summary-number { font-size: 32px; font-weight: 700; color: #0b69c7; margin-bottom: 4px; }
+.summary-label {
+  font-size: 13px;
+  color: #627d98;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Shared "lab-manager" shell: lab/CustomerManager.jsx, lab/TransactionManager.jsx,
+   lab/InvestigationPanel.jsx all render this as their outermost container. */
+.lab-manager {
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 24px;
+}
+.lab-manager-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid #dde3ec;
+}
+.lab-manager-header h2 { margin: 0; font-size: 20px; color: #102a43; }
+.lab-manager-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+.lab-error {
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+  background: #fde8e8;
+  color: #8a1c1c;
+  border: 1px solid #f5c6c6;
+}
+
+.lab-empty {
+  text-align: center;
+  padding: 40px;
+  color: #9fb3c8;
+}
+
+/* Create/edit form card (customers, accounts, transactions) */
+.lab-form-card {
+  background: #f4f6fa;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+}
+.lab-form-card h3 { margin: 0 0 16px; font-size: 16px; color: #102a43; }
+.lab-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+.lab-form-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334e68;
+  flex: 1;
+  min-width: 180px;
+}
+.lab-form-row input,
+.lab-form-row select {
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 400;
+  border: 1px solid #bcccdc;
+  border-radius: 6px;
+  font-family: inherit;
+}
+.lab-form-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+
+/* Badges: lab-badge-{low|medium|high|warn|none} -- values come straight from the
+   backend's risk_level / pattern severity strings, so keep these in sync with
+   src/lab_investigation.py's calculate_pattern_severity() and CustomerCreate.risk_level. */
+.lab-badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+.lab-badge-low { background: #e6f6ec; color: #1d6b3a; }
+.lab-badge-medium { background: #fff3dc; color: #8a5a00; }
+.lab-badge-high { background: #fde8e8; color: #8a1c1c; }
+.lab-badge-warn { background: #fde8e8; color: #8a1c1c; }
+.lab-badge-none { background: #eef1f5; color: #52606d; }
+
+/* Customer Manager cards */
+.lab-customer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.lab-customer-card {
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 16px;
+}
+.lab-customer-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+.lab-customer-header h3 {
+  margin: 0;
+  font-size: 15px;
+  color: #102a43;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lab-customer-details p { margin: 4px 0; font-size: 13px; color: #334e68; }
+.lab-customer-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+/* Transaction Manager timeline */
+.lab-transaction-list h3 { margin: 0 0 16px; font-size: 16px; color: #102a43; }
+.lab-transaction-item {
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  position: relative;
+}
+.lab-transaction-item.lab-transaction-flagged { border-left: 4px solid #d64545; }
+.lab-transaction-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.lab-transaction-id {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13px;
+  color: #627d98;
+}
+.lab-transaction-amount { font-size: 18px; font-weight: 700; color: #d64545; }
+.lab-transaction-time { font-size: 12px; color: #627d98; margin-left: auto; }
+.lab-transaction-flow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #334e68;
+}
+.lab-transaction-arrow { color: #9fb3c8; }
+.lab-transaction-delete {
+  margin-top: 10px;
+  padding: 4px 10px;
+  font-size: 12px;
+  color: #8a1c1c;
+  background: #fde8e8;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.lab-transaction-delete:hover { background: #f5c6c6; }
+
+/* Investigation Panel */
+.lab-checkpoint-box {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 20px;
+  background: #f4f6fa;
+  border-radius: 8px;
+  margin-bottom: 24px;
+}
+.lab-checkpoint-info { flex: 1; min-width: 240px; }
+.lab-checkpoint-info h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #627d98;
+}
+.lab-checkpoint-info p { margin: 0; font-size: 14px; color: #102a43; }
+.lab-checkpoint-empty { color: #9fb3c8 !important; font-style: italic; }
+
+.lab-investigation-results { margin-top: 8px; }
+.lab-summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.lab-summary-card {
+  background: #f4f6fa;
+  padding: 18px;
+  border-radius: 8px;
+  text-align: center;
+}
+.lab-summary-number { font-size: 28px; font-weight: 700; color: #0b69c7; margin-bottom: 4px; }
+.lab-summary-label {
+  font-size: 12px;
+  color: #627d98;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.lab-answer-box {
+  background: #e3f2ff;
+  border: 1px solid #97c3f0;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 24px;
+}
+.lab-answer-box h4 { margin: 0 0 8px; font-size: 14px; color: #0b4f8a; }
+.lab-answer-box p { margin: 0; font-size: 14px; line-height: 1.6; color: #102a43; white-space: pre-wrap; }
+
+.lab-patterns { margin-bottom: 24px; }
+.lab-patterns h3 { margin: 0 0 14px; font-size: 16px; color: #102a43; }
+.lab-pattern-card {
+  background: #fff;
+  border: 1px solid #dde3ec;
+  border-radius: 8px;
+  padding: 18px;
+  margin-bottom: 14px;
+}
+.lab-pattern-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eef1f5;
+}
+.lab-pattern-type {
+  font-size: 14px;
+  font-weight: 600;
+  color: #102a43;
+}
+.lab-pattern-description { font-size: 14px; line-height: 1.5; color: #334e68; margin: 0 0 12px; }
+.lab-pattern-indicators { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.lab-chip {
+  padding: 3px 10px;
+  background: #eef1f5;
+  color: #52606d;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.lab-pattern-chain {
+  font-size: 14px;
+  color: #334e68;
+  margin-bottom: 12px;
+}
+.lab-chain-step { font-weight: 600; color: #0b69c7; }
+.lab-chain-arrow { color: #9fb3c8; }
+.lab-pattern-txn-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lab-pattern-txn-table th {
+  text-align: left;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #627d98;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid #dde3ec;
+}
+.lab-pattern-txn-table td { padding: 6px 8px; border-bottom: 1px solid #eef1f5; color: #334e68; }

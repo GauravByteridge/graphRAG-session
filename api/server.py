@@ -18,6 +18,7 @@ import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -27,6 +28,10 @@ from src.graph_db import run_query
 from src.llm import model_name
 
 app = FastAPI(title="Bank Transaction Network Intelligence Assistant")
+
+# Include Investigation Lab router
+from api.investigation import router as lab_router
+app.include_router(lab_router)
 
 MAX_SESSIONS = 50
 _sessions: dict[str, object] = {}   # session_id -> Strands Agent (keeps conversation memory)
@@ -83,6 +88,17 @@ def reset(req: ResetRequest) -> dict:
 
 
 # Serve the built React app, if present (production-style single process).
+#
+# The frontend now has client-side routes (React Router: "/" and "/live-investigation").
+# A plain StaticFiles mount at "/" serves index.html for "/" but 404s on a hard refresh
+# or direct navigation to "/live-investigation", since it looks for a literal file by
+# that name. Mounting assets separately and falling back to index.html for every other
+# unmatched path (after the /api/* routes above have already had first chance to match)
+# lets the browser-side router take over instead.
 _DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 if _DIST.is_dir():
-    app.mount("/", StaticFiles(directory=_DIST, html=True), name="frontend")
+    app.mount("/assets", StaticFiles(directory=_DIST / "assets"), name="frontend-assets")
+
+    @app.get("/{full_path:path}")
+    def spa(full_path: str) -> FileResponse:
+        return FileResponse(_DIST / "index.html")

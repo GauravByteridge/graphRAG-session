@@ -34,11 +34,17 @@ function Message({ m }) {
             {m.used_earlier_evidence ? "no new query: used earlier evidence" : "no tool called"}
           </span>
         )}
-        {g.grounded ? (
+        {g.grounded && (
           <span className="chip ok">✓ {g.ids_mentioned.length} IDs, all found in graph evidence</span>
-        ) : (
+        )}
+        {g.unsupported_ids.length > 0 && (
           <span className="chip warn">⚠ IDs not in evidence: {g.unsupported_ids.join(", ")}</span>
         )}
+        {(g.mismatched_ids || []).map((x) => (
+          <span key={x.id} className="chip warn">
+            ⚠ {x.id} written next to {x.name_in_answer}; evidence says {x.id} is {x.name_in_evidence}
+          </span>
+        ))}
         <span className="chip muted">{m.seconds.toFixed(1)} s</span>
       </div>
       <Evidence items={m.evidence} />

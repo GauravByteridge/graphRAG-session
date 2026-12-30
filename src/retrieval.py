@@ -78,6 +78,7 @@ def find_transaction_paths(from_customer: str, to_customer: str, max_hops: int =
         RETURN length(p) AS hops,
                [n IN nodes(p) | {{
                    account_id: n.account_id,
+                   owner_id: head([(o:Customer)-[:OWNS]->(n) | o.customer_id]),
                    owner: head([(o:Customer)-[:OWNS]->(n) | o.name])
                }}] AS accounts,
                [r IN relationships(p) | {{
@@ -112,15 +113,17 @@ def find_common_intermediaries(min_senders: int = 3) -> dict:
         MATCH (owner:Customer)-[:OWNS]->(hub:Account)
         MATCH (sender:Customer)-[:OWNS]->(:Account)-[tin:SENT_TO]->(hub)
         WHERE sender <> owner
-        WITH owner, hub, collect(DISTINCT sender.name) AS senders,
+        WITH owner, hub,
+             collect(DISTINCT {customer_id: sender.customer_id, name: sender.name}) AS senders,
              count(tin) AS inbound_count, sum(tin.amount) AS inbound_total
         WHERE size(senders) >= $min_senders
         MATCH (hub)-[tout:SENT_TO]->(:Account)<-[:OWNS]-(receiver:Customer)
         WHERE receiver <> owner
         RETURN hub.account_id AS account_id, hub.account_type AS account_type,
-               owner.name AS owner, owner.risk_level AS owner_risk_level,
+               owner.customer_id AS owner_id, owner.name AS owner,
+               owner.risk_level AS owner_risk_level,
                senders, inbound_count, inbound_total,
-               collect(DISTINCT receiver.name) AS receivers,
+               collect(DISTINCT {customer_id: receiver.customer_id, name: receiver.name}) AS receivers,
                count(tout) AS outbound_count, sum(tout.amount) AS outbound_total
         ORDER BY size(senders) DESC, inbound_total DESC
         """,
@@ -175,8 +178,12 @@ def get_customer_network(customer: str, near_threshold_min: int = 9000,
              CASE WHEN src IN own AND dst IN own THEN 'internal'
                   WHEN src IN own THEN 'out' ELSE 'in' END AS direction
         RETURN t.transaction_id AS transaction_id, direction,
-               src.account_id AS from_account, sc.name AS from_customer,
-               dst.account_id AS to_account, dc.name AS to_customer,
+               src.account_id AS from_account,
+               sc.customer_id AS from_customer_id, sc.name AS from_customer,
+               dst.account_id AS to_account,
+               dc.customer_id AS to_customer_id, dc.name AS to_customer,
+               CASE direction WHEN 'out' THEN dc.customer_id WHEN 'in' THEN sc.customer_id END
+                   AS counterparty_id,
                CASE direction WHEN 'out' THEN dc.name WHEN 'in' THEN sc.name END AS counterparty,
                CASE direction WHEN 'out' THEN dc.risk_level WHEN 'in' THEN sc.risk_level END
                    AS counterparty_risk_level,
@@ -195,6 +202,7 @@ def get_customer_network(customer: str, near_threshold_min: int = 9000,
         WHERE all(i IN range(1, size(times) - 1) WHERE times[i - 1] < times[i])
         RETURN [n IN nodes(p) | {
                    account_id: n.account_id,
+                   owner_id: head([(o:Customer)-[:OWNS]->(n) | o.customer_id]),
                    owner: head([(o:Customer)-[:OWNS]->(n) | o.name])
                }] AS accounts,
                [r IN relationships(p) | {
@@ -216,8 +224,10 @@ def get_customer_network(customer: str, near_threshold_min: int = 9000,
             "circular_flows": cycles,
             "near_threshold_transfers": near_threshold,
             "near_threshold_range": [params["lo"], params["hi"]],
-            "high_risk_counterparties": sorted(
-                {t["counterparty"] for t in transfers if t["counterparty_risk_level"] == "high"}
-            ),
+            "high_risk_counterparties": [
+                {"customer_id": cp_id, "name": name} for cp_id, name in sorted(
+                    {(t["counterparty_id"], t["counterparty"]) for t in transfers
+                     if t["counterparty_risk_level"] == "high"})
+            ],
         },
     }

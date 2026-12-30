@@ -75,6 +75,41 @@ def test_network_flags_near_threshold_transfers():
     assert {"T021", "T022", "T023"} <= ids
 
 
+def test_evidence_carries_customer_ids_next_to_names():
+    """Every person in path, intermediary and network evidence has their customer ID,
+    so the LLM never has to guess one."""
+    for path in r.find_transaction_paths("Priya Nair", "Divya Menon")["paths"]:
+        for acc in path["accounts"]:
+            assert acc["owner_id"] and acc["owner"]
+    hub = r.find_common_intermediaries()["intermediaries"][0]
+    assert hub["owner_id"] == "C005"
+    assert {s["customer_id"] for s in hub["senders"]} == {"C001", "C002", "C004", "C008"}
+    assert {x["customer_id"] for x in hub["receivers"]} == {"C007", "C009"}
+    net = r.get_customer_network("Arjun Reddy")
+    assert all(t["from_customer_id"] and t["to_customer_id"] for t in net["transfers"])
+    assert all(t["counterparty_id"] for t in net["transfers"] if t["direction"] != "internal")
+    assert net["indicators"]["high_risk_counterparties"] == [
+        {"customer_id": "C005", "name": "Vikram Rao"}, {"customer_id": "C007", "name": "Karan Malhotra"}]
+    for flow in r.get_customer_network("Rohan Kapoor")["indicators"]["circular_flows"]:
+        assert all(a["owner_id"] for a in flow["accounts"])
+
+
+def test_grounding_check_catches_wrong_person_and_partial_ids():
+    from src.llm import check_grounding
+    ev = r.find_common_intermediaries()            # contains Vikram Rao (C005) and Meera Joshi (C008)
+    ok = check_grounding("A007 is owned by Vikram Rao (C005); Meera Joshi (C008) sent money to it.", ev)
+    assert ok["grounded"], ok
+    bad = check_grounding("A007 is owned by **Vikram Rao** (C008).", ev)
+    assert not bad["grounded"] and bad["unsupported_ids"] == []
+    assert bad["mismatched_ids"] == [{"id": "C008", "name_in_answer": "Vikram Rao",
+                                      "name_in_evidence": "Meera Joshi"}]
+    # The exact failure from the technical review: an ID that is not in the evidence at all.
+    paths = r.find_transaction_paths("Priya Nair", "Divya Menon")
+    assert check_grounding("Funds passed Meera Joshi (C008).", paths)["unsupported_ids"] == ["C008"]
+    # IDs must match whole tokens, not substrings of longer values.
+    assert check_grounding("See C005.", {"note": "C0050"})["unsupported_ids"] == ["C005"]
+
+
 @pytest.mark.parametrize("bad_input", ["John Smith", "x' OR 1=1 //", ""])
 def test_unknown_or_malicious_customer_returns_error(bad_input):
     assert "error" in r.get_customer_accounts(bad_input)

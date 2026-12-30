@@ -7,8 +7,10 @@ The agent then writes the answer from the tool results only.
 Every tool result is also recorded, so check_grounding() can verify the final answer
 against exactly the evidence the agent retrieved.
 """
+import logging
 import os
 
+import openai
 from dotenv import load_dotenv
 from strands import Agent, tool
 from strands.models.openai import OpenAIModel
@@ -131,10 +133,30 @@ def create_agent(callback_handler=None) -> Agent:
 _CONVERSATION_EVIDENCE: dict[int, list[dict]] = {}
 
 
+log = logging.getLogger(__name__)
+
+# Groq occasionally rejects a tool call that GPT-OSS formatted badly. That is transient,
+# so ask() retries exactly once for this error. Every other error is raised as before.
+_MALFORMED_TOOL_CALL = "Failed to parse tool call arguments"
+
+
+def _is_malformed_tool_call(exc: Exception) -> bool:
+    return isinstance(exc, openai.APIError) and _MALFORMED_TOOL_CALL in str(exc)
+
+
 def ask(agent: Agent, question: str) -> dict:
     """Run one question through the agent and return the answer plus its evidence trail."""
     EVIDENCE_LOG.clear()
-    result = agent(question)
+    history_length = len(agent.messages)
+    try:
+        result = agent(question)
+    except Exception as exc:
+        if not _is_malformed_tool_call(exc):
+            raise
+        log.warning("Groq rejected a malformed tool call; retrying the question once.")
+        del agent.messages[history_length:]   # drop the failed partial turn, keep earlier history
+        EVIDENCE_LOG.clear()
+        result = agent(question)              # a second failure is raised to the caller
     answer = normalize_text(str(result))
     this_turn = list(EVIDENCE_LOG)
     history = _CONVERSATION_EVIDENCE.setdefault(id(agent), [])

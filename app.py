@@ -58,7 +58,8 @@ def show_evidence(last: dict | None) -> None:
         print(f"\n[{i}] {e['tool']}({e['args']})")
         print(json.dumps(e["result"], indent=1)[:4000])
     g = last["grounding"]
-    print(f"\nIDs cited: {g['ids_mentioned']}  unsupported: {g['unsupported_ids'] or 'none'}")
+    print(f"\nIDs cited: {g['ids_mentioned']}  unsupported: {g['unsupported_ids'] or 'none'}"
+          f"  wrong person: {g['mismatched_ids'] or 'none'}")
 
 
 def main() -> int:
@@ -105,8 +106,13 @@ def main() -> int:
                 "none (answered from evidence retrieved earlier in this conversation)"
                 if last["used_earlier_evidence"] else "none")
             print(f"\n{last['answer']}")
-            flag = "" if last["grounding"]["grounded"] else \
-                f"  WARNING: IDs not in evidence: {last['grounding']['unsupported_ids']}"
+            g = last["grounding"]
+            flag = ""
+            if g["unsupported_ids"]:
+                flag += f"  WARNING: IDs not in evidence: {g['unsupported_ids']}"
+            for m in g["mismatched_ids"]:
+                flag += (f"  WARNING: {m['id']} written next to {m['name_in_answer']}, "
+                         f"but the evidence says {m['id']} is {m['name_in_evidence']}")
             print(f"\n  [graph tools used: {tools}]{flag}")
     finally:
         close_driver()

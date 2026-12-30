@@ -66,7 +66,11 @@ export default function App() {
     getExamples().then(setExamples).catch(() => setExamples([]));
   }, []);
 
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [messages, busy]);
+  // Block body on purpose: an effect must return nothing or a cleanup function.
+  // Recent Chrome returns a Promise from scrollIntoView, which React would try to call.
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, busy]);
 
   async function send(question) {
     const q = question.trim();
